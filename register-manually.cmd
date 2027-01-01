@@ -1,1 +1,0 @@
-regsvr32 build\Release\ftu_asio.dll
