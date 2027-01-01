@@ -50,6 +50,8 @@ C++/WinRT headers generated from the `Windows.Devices.Midi2` NuGet package (copy
     cmake -B build -DLIBUSBK_DIR=... -DASIOSDK_DIR=...
     cmake --build build --config Release
 
+The Inno Setup configuration file `installer.iss` can use `wdi-simple.exe` to automatically register the driver instead of doing this manually with Zadig, but this means creating an executable for `wdi-simple.exe`, which is not available on site (see more details later).
+
 ## Credits and licence
 GPL-3.0. Device protocol details were learned from the Linux `snd-usb-audio` driver; no Linux code is included.
 MIDI port setup follows Microsoft's Windows MIDI Services samples.
