@@ -1,4 +1,4 @@
-# FTU Open ASIO
+# Fast Track Ultra open ASIO driver for Windows 11
 
 Unofficial ASIO driver for the M-Audio Fast Track Ultra (USB 0763:2080) on 64-bit Windows 11.
 Not affiliated with or endorsed by M-Audio or Steinberg.
