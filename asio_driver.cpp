@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-3.0-only
 // Fast Track Ultra ASIO driver (x64, libusbK). 8 in / 8 out, packed 24-bit.
 #include <windows.h>
 #include <mmsystem.h>
@@ -37,7 +38,7 @@ class Driver : public IASIO {
     std::vector<unsigned char> buf[2][kCh][2];  // [isInput][channel][half]
     std::thread usbThread, hostThread, monitorThread;
     Settings cfg;
-    MidiBridge midi;
+    MidiBridge& midi = midiBridge();
     HWND window = nullptr;
     std::atomic<bool> failed{false}, pending{false};
     std::atomic<int> emptyPk{0}, badPk{0}, late{0};
@@ -258,7 +259,7 @@ public:
     Driver() { ++gObjects; }
     ~Driver() {
         stop();
-        midi.stop();
+        if (usb) midi.stop(usb);
         if (usb) UsbK_Free(usb);
         CloseHandle(event);
         --gObjects;
@@ -292,7 +293,7 @@ public:
         if (running) return ASE_OK;
         if (!cb) return ASE_NotPresent;
         if (failed || !openStreams()) {  // handle may be stale after a replug
-            midi.stop();
+            if (usb) midi.stop(usb);
             if (usb) UsbK_Free(usb);
             usb = nullptr;
             if (!openStreams()) return ASE_HWMalfunction;

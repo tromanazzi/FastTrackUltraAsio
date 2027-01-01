@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-3.0-only
 // Bridges USB MIDI (interface 3) to two virtual ports created by the driver:
 // card DIN in -> "FTU MIDI In", "FTU MIDI Out" -> card DIN out.
 #pragma once
@@ -12,6 +13,7 @@
 #include <winrt/Windows.Devices.Midi2.Transports.Virtual.h>
 #include <atomic>
 #include <cstdio>
+#include <mutex>
 #include <string>
 #include <thread>
 #include <vector>
@@ -38,7 +40,11 @@ class MidiBridge {
     KUSB_HANDLE usb = nullptr;
     UCHAR epIn = 0, epOut = 0;
     std::atomic<bool> running{false};
-    std::thread worker;
+    std::thread worker;  // reads USB while a card is attached
+    std::mutex usbLock;  // guards writes against detach
+    std::atomic<bool> ready{false}, creating{false};
+    winrt::Windows::Devices::Midi2::MidiSession session{nullptr};
+    Connection inPort{nullptr}, outPort{nullptr};
     std::vector<unsigned char> fromCard, fromPc;  // SysEx being assembled
     char text[96] = "MIDI: not started";
     std::atomic<int> cardEvents{0}, pcEvents{0};
@@ -74,6 +80,8 @@ class MidiBridge {
         return connection;
     }
     void writeUsb(unsigned char cin, unsigned char a, unsigned char b, unsigned char c) {
+        std::lock_guard<std::mutex> lock(usbLock);
+        if (!usb) return;
         unsigned char p[4] = {cin, a, b, c};
         UINT sent = 0;
         UsbK_WritePipe(usb, epOut, p, 4, &sent, nullptr);
@@ -134,62 +142,59 @@ class MidiBridge {
         const uint32_t w0 = type << 28 | s << 16 | (one ? 0 : p[2] << 8) | (one || two ? 0 : p[3]);
         port.SendSingleMessagePacket(MidiMessage32(MidiClock::Now(), w0));
     }
-    void run(HINSTANCE module) {
+    // Creates the ports once. The thread never ends, so they last as long as the host.
+    void createPorts(HINSTANCE module) {
         using namespace winrt::Windows::Devices::Midi2;
-        // Use the SDK DLL placed next to the driver, if there is one.
         wchar_t path[MAX_PATH]{};
         GetModuleFileNameW(module, path, MAX_PATH);
         std::wstring dll(path);
         dll = dll.substr(0, dll.find_last_of(L'\\') + 1) + L"Windows.Devices.Midi2.dll";
         midiSdk = LoadLibraryExW(dll.c_str(), nullptr, LOAD_WITH_ALTERED_SEARCH_PATH);
-        const DWORD loadError = midiSdk ? 0 : GetLastError();
         winrt_activation_handler = activateMidiClass;
-        const char* step = "";
-        auto at = [&](const char* name) {  // visible in the log while it runs
-            step = name;
-            std::snprintf(text, sizeof text, "MIDI: at step '%s'", name);
-        };
-        at("apartment");
         try {
             winrt::init_apartment();
-            at("service");
             if (!MidiApi::EnsureServiceAvailable()) winrt::throw_hresult(E_FAIL);
-            at("session");
-            auto session = MidiSession::Create(L"FTU Open ASIO");
-            at("create ports");
-            auto in = createPort(session, L"FTU MIDI In", L"FTU-IN-0001", true);
-            auto out = createPort(session, L"FTU MIDI Out", L"FTU-OUT-0001", false);
-            out.MessageReceived([this](auto&&, MidiMessageReceivedEventArgs const& args) {
+            session = MidiSession::Create(L"FTU Open ASIO");
+            inPort = createPort(session, L"FTU MIDI In", L"FTU-IN-0001", true);
+            outPort = createPort(session, L"FTU MIDI Out", L"FTU-OUT-0001", false);
+            outPort.MessageReceived([this](auto&&, MidiMessageReceivedEventArgs const& args) {
                 ++pcEvents;
                 auto packet = args.GetMessagePacket();
                 auto two = packet.try_as<MidiMessage64>();
                 toCard(packet.PeekFirstWord(), two ? two.Word1() : 0);
             });
-            at("open ports");
-            if (!in.Open() || !out.Open()) winrt::throw_hresult(E_FAIL);
+            if (!inPort.Open() || !outPort.Open()) winrt::throw_hresult(E_FAIL);
             std::snprintf(text, sizeof text, "MIDI: ports created");
-            unsigned char data[512];
-            while (running) {
-                UINT got = 0;
-                if (!UsbK_ReadPipe(usb, epIn, data, sizeof data, &got, nullptr)) {
-                    const DWORD e = GetLastError();
-                    if (e != ERROR_SEM_TIMEOUT) readError = e;  // a timeout just means silence
-                    Sleep(5);
-                    continue;
-                }
-                for (UINT i = 0; i + 3 < got; i += 4) fromUsb(data + i, in);
-            }
-            session.Close();
+            ready = true;
+            Sleep(INFINITE);
         } catch (winrt::hresult_error const& e) {
-            std::snprintf(text, sizeof text, "MIDI: error 0x%08X at %s (SDK DLL load error %lu)",
-                          static_cast<unsigned>(e.code()), step, loadError);
+            std::snprintf(text, sizeof text, "MIDI: error 0x%08X", static_cast<unsigned>(e.code()));
+        }
+    }
+    void readCard() {
+        winrt::init_apartment();
+        unsigned char data[512];
+        while (running) {
+            UINT got = 0;
+            if (!UsbK_ReadPipe(usb, epIn, data, sizeof data, &got, nullptr)) {
+                const DWORD e = GetLastError();
+                if (e != ERROR_SEM_TIMEOUT) readError = e;  // a timeout just means silence
+                Sleep(5);
+                continue;
+            }
+            if (ready)
+                for (UINT i = 0; i + 3 < got; i += 4) fromUsb(data + i, inPort);
         }
     }
 
 public:
+    // Attaches the card. The ports are created on the first call.
     void start(KUSB_HANDLE handle, HINSTANCE module) {
         if (running) return;
-        usb = handle;
+        {
+            std::lock_guard<std::mutex> lock(usbLock);
+            usb = handle;
+        }
         epIn = epOut = 0;
         WINUSB_PIPE_INFORMATION_EX pipe{};
         if (UsbK_ClaimInterface(usb, 3, FALSE) && UsbK_SelectInterface(usb, 3, FALSE))
@@ -200,11 +205,21 @@ public:
         UsbK_SetPipePolicy(usb, epIn, PIPE_TRANSFER_TIMEOUT, sizeof timeout, &timeout);
         UsbK_SetPipePolicy(usb, epOut, PIPE_TRANSFER_TIMEOUT, sizeof timeout, &timeout);
         running = true;
-        worker = std::thread([this, module] { run(module); });
+        if (!creating.exchange(true)) {
+            HMODULE pinned = nullptr;  // keep this DLL loaded while the ports exist
+            GetModuleHandleExW(GET_MODULE_HANDLE_EX_FLAG_PIN | GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS,
+                               reinterpret_cast<LPCWSTR>(module), &pinned);
+            std::thread([this, module] { createPorts(module); }).detach();
+        }
+        worker = std::thread([this] { readCard(); });
     }
-    void stop() {
+    // Detaches the card; the ports stay.
+    void stop(KUSB_HANDLE handle) {
+        if (handle != usb) return;
         running = false;
         if (worker.joinable()) worker.join();
+        std::lock_guard<std::mutex> lock(usbLock);
+        usb = nullptr;
     }
     const char* status() const { return text; }
     void counters(FILE* f) const {
@@ -212,3 +227,9 @@ public:
                      cardEvents.load(), pcEvents.load(), readError.load());
     }
 };
+
+// One per process, deliberately never destroyed.
+inline MidiBridge& midiBridge() {
+    static MidiBridge* bridge = new MidiBridge;
+    return *bridge;
+}

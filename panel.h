@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-3.0-only
 // Settings (HKCU) and the control panel window.
 #pragma once
 #include <windows.h>
