@@ -57,6 +57,7 @@ ASIO is a trademark of Steinberg Media Technologies GmbH.
 ## References
 - Check here for [Microsoft MIDI](https://github.com/microsoft/MIDI) code, nuget and releases.
 - Check here for [wdi-simple.exe](https://github.com/pbatard/libwdi.git) to install the USB driver from the command line (the libwdi project says the library has to be cloned, configured and recompiled for your needs).
+- Check here for [Steinberg ASIO SDK](https://www.steinberg.net/developers/prorietary-sdk/)
 
 ### Linux Driver References (ALSA `snd-usb-audio`)
 Support for the **M-Audio Fast Track Ultra** (USB VID:PID `0763:2080`) and **Fast Track Ultra 8R** (`0763:2081`) is natively built into the Linux kernel via the `snd-usb-audio` module:
