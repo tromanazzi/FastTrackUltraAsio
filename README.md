@@ -34,10 +34,11 @@ the tool that installs it. The alternatives were:
 The trade-off: while libusbK is installed, only this ASIO driver can use the card for audio.
 
 ## Install
-1. Connect and switch on the card.
-2. Run the installer. If the release has no USB driver step, use [Zadig](https://zadig.akeo.ie/):
-   *Options > List All Devices*, select Fast Track Ultra (Interface 0), install **libusbK**.
-3. In your DAW choose ASIO, then **FTU Open ASIO**.
+1. Install libusbK, download Zadig
+2. Connect and switch on the card.
+3. Use [Zadig](https://zadig.akeo.ie/): *Options > List All Devices*, select Fast Track Ultra (Interface 0), install **libusbK**.
+4. Run the installer
+5. In your DAW choose ASIO, then **FTU Open ASIO**.
 
 While libusbK is installed the card is not a normal Windows sound card.
 To revert: Device Manager > Uninstall device, delete the driver, reconnect.
