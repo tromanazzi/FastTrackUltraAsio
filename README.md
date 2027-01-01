@@ -57,7 +57,7 @@ ASIO is a trademark of Steinberg Media Technologies GmbH.
 ## References
 - Check here for [libusbK](https://github.com/mcuee/libusbk) USB driver
 - Check here for [Zadig](https://zadig.akeo.ie/) generic USB drivers install
-- Check here for [Microsoft MIDI](https://github.com/microsoft/MIDI) code, nuget and releases.
+- Check here for [Windows MIDI Services](https://github.com/microsoft/MIDI) code, nuget and releases.
 - Check here for [wdi-simple.exe](https://github.com/pbatard/libwdi.git) to install the USB driver from the command line (the libwdi project says the library has to be cloned, configured and recompiled for your needs).
 - Check here for [Steinberg ASIO SDK](https://www.steinberg.net/developers/prorietary-sdk/)
 
