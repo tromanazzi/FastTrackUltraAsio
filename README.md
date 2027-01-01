@@ -61,6 +61,6 @@ ASIO is a trademark of Steinberg Media Technologies GmbH.
 ### Linux Driver References (ALSA `snd-usb-audio`)
 Support for the **M-Audio Fast Track Ultra** (USB VID:PID `0763:2080`) and **Fast Track Ultra 8R** (`0763:2081`) is natively built into the Linux kernel via the `snd-usb-audio` module:
 
-* **[`sound/usb/quirks-table.h` (Linux Kernel on GitHub)](https://github.com)**: defines the vendor-specific descriptor (`0x0763:0x2080`) specifying supported audio formats (`S24_3LE`), channel count (8 in / 8 out), USB endpoints, and sample rates.
-* **[`sound/usb/quirks.c` (Linux Kernel on GitHub)](https://github.com)**: configures device-specific hardware flags (such as `QUIRK_FLAG_GENERIC_IMPLICIT_FB`) for clock synchronization and USB stream implicit feedback.
-* **[`sound/usb/card.c` (Linux Kernel on GitHub)](https://github.com)**: main entry point of the `snd-usb-audio` driver responsible for device probing, ALSA sound card allocation, and PCM/MIDI substream initialization.
+* **[`sound/usb/quirks-table.h` (Linux Kernel on GitHub)](https://github.com/torvalds/linux/blob/master/sound)**: defines the vendor-specific descriptor (`0x0763:0x2080`) specifying supported audio formats (`S24_3LE`), channel count (8 in / 8 out), USB endpoints, and sample rates.
+* **[`sound/usb/quirks.c` (Linux Kernel on GitHub)](https://github.com/torvalds/linux/blob/master/sound))**: configures device-specific hardware flags (such as `QUIRK_FLAG_GENERIC_IMPLICIT_FB`) for clock synchronization and USB stream implicit feedback.
+* **[`sound/usb/card.c` (Linux Kernel on GitHub)](https://github.com/torvalds/linux/blob/master/sound))**: main entry point of the `snd-usb-audio` driver responsible for device probing, ALSA sound card allocation, and PCM/MIDI substream initialization.
